@@ -1,0 +1,269 @@
+openapi: 3.0.0
+info:
+  title: Тюменский городской транспорт API
+  description: |
+    API для получения расписания, информации о маршрутах и реального времени прибытия транспорта Тюмени.
+    
+    **Базовый URL:** `https://api.tgt72.ru/api/v5`
+  version: 5.0.0
+  contact:
+    name: Тюменьгортранс
+    url: https://tgt72.ru
+
+servers:
+  - url: https://api.tgt72.ru/api/v5
+    description: Основной сервер API
+
+paths:
+  /routesforsearch/:
+    get:
+      summary: Список маршрутов
+      description: Возвращает все доступные маршруты. Используйте `?date=today` для получения только активных сегодня.
+      parameters:
+        - name: date
+          in: query
+          schema:
+            type: string
+            enum: [today]
+      responses:
+        '200':
+          description: Список маршрутов
+          content:
+            application/json:
+              example:
+                total: 117
+                objects:
+                  - id: 1331
+                    name: "45"
+                    description: "ЖК Звездный городок - ул. Николая Глебова"
+                    checkpoints: [80, 81, 117, 119, ...]
+
+  /checkpointsforsearch/:
+    get:
+      summary: Поиск остановок
+      parameters:
+        - name: query_text
+          in: query
+          description: Текст для поиска
+          schema:
+            type: string
+        - name: route_id
+          in: query
+          description: ID маршрута для фильтрации
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Список остановок
+
+  /checkpoint/:
+    get:
+      summary: Все остановки
+      description: Полный список остановок с координатами
+      responses:
+        '200':
+          description: Список остановок
+
+  /times/:
+    get:
+      summary: Расписание прибытия
+      description: Возвращает расписание по временным диапазонам для маршрута и остановки
+      parameters:
+        - name: date
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date
+        - name: route_id
+          in: query
+          required: true
+          schema:
+            type: integer
+        - name: checkpoint_id
+          in: query
+          required: true
+          schema:
+            type: integer
+        - name: show_intervals
+          in: query
+          schema:
+            type: integer
+            default: 1
+        - name: ranges
+          in: query
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Расписание
+
+  /prediction/:
+    get:
+      summary: Реальное время прибытия
+      description: |
+        Возвращает предсказания прибытия транспорта в реальном времени.
+        Это основной endpoint для получения информации о том, когда прибудет автобус.
+      parameters:
+        - name: checkpoint_id
+          in: query
+          required: true
+          description: ID остановки
+          schema:
+            type: integer
+        - name: route_id
+          in: query
+          description: ID маршрута (опционально, для фильтрации)
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Предсказания прибытия
+          content:
+            application/json:
+              example:
+                success: true
+                total: 1
+                objects:
+                  - route_id: 1251
+                    checkpoint_id: 741
+                    order:
+                      - distance: 2523
+                        car_id: 9249
+                        checkpoints_to_current: 5
+                        prediction:
+                          precise: true
+                          is_plan: false
+                          accurancy: 50
+                          departure_plan: "2026-03-17T19:29:18+05:00"
+                          time: "19:30:00"
+
+  /routecheckpoint/:
+    get:
+      summary: Остановки маршрута
+      parameters:
+        - name: route_id
+          in: query
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Порядок остановок
+
+  /sequence/:
+    get:
+      summary: Геометрия маршрута
+      parameters:
+        - name: route_id
+          in: query
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Координаты пути
+
+  /trafficlight/:
+    get:
+      summary: Светофоры
+      responses:
+        '200':
+          description: Список светофоров
+
+  /trafficlightcoordination/:
+    get:
+      summary: Состояние светофоров
+      responses:
+        '200':
+          description: Текущее состояние (цвет, фаза)
+
+  /roadworks/:
+    get:
+      summary: Дорожные работы
+      responses:
+        '200':
+          description: Список работ
+
+  /detector/:
+    get:
+      summary: Детекторы транспорта
+      responses:
+        '200':
+          description: Точки подсчёта транспорта
+
+  /car/:
+    get:
+      summary: Транспортные средства
+      responses:
+        '200':
+          description: Список ТС
+
+components:
+  schemas:
+    Route:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        description:
+          type: string
+        checkpoints:
+          type: array
+          items:
+            type: integer
+
+    Checkpoint:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        lat:
+          type: number
+        lon:
+          type: number
+        routes_ids:
+          type: array
+          items:
+            type: integer
+
+    Prediction:
+      type: object
+      properties:
+        success:
+          type: boolean
+        total:
+          type: integer
+        objects:
+          type: array
+          items:
+            type: object
+            properties:
+              route_id:
+                type: integer
+              checkpoint_id:
+                type: integer
+              order:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    car_id:
+                      type: integer
+                    distance:
+                      type: integer
+                    checkpoints_to_current:
+                      type: integer
+                    prediction:
+                      type: object
+                      properties:
+                        time:
+                          type: string
+                        precise:
+                          type: boolean
+                        accurancy:
+                          type: integer
